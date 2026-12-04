@@ -1,52 +1,52 @@
 /*********************************************************************************
-*  This file is part of reference implementation of SIGGRAPH Asia 2023 Paper     *
-*  `Metric Optimization in Penner Coordinates`           *
-*  v1.0                                                                          *
-*                                                                                *
-*  The MIT License                                                               *
-*                                                                                *
-*  Permission is hereby granted, free of charge, to any person obtaining a       *
-*  copy of this software and associated documentation files (the "Software"),    *
-*  to deal in the Software without restriction, including without limitation     *
-*  the rights to use, copy, modify, merge, publish, distribute, sublicense,      *
-*  and/or sell copies of the Software, and to permit persons to whom the         *
-*  Software is furnished to do so, subject to the following conditions:          *
-*                                                                                *
-*  The above copyright notice and this permission notice shall be included in    *
-*  all copies or substantial portions of the Software.                           *
-*                                                                                *
-*  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR    *
-*  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,      *
-*  FITNESS FOR A PARTICULAR PURPOSE AND NON INFRINGEMENT. IN NO EVENT SHALL THE  *
-*  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER        *
-*  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING       *
-*  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS  *
-*  IN THE SOFTWARE.                                                              *
-*                                                                                *
-*  Author(s):                                                                    *
-*  Ryan Capouellez, Denis Zorin,                                                 *
-*  Courant Institute of Mathematical Sciences, New York University, USA          *
-*                                          *                                     *
-*********************************************************************************/
+ *  This file is part of reference implementation of SIGGRAPH Asia 2023 Paper     *
+ *  `Metric Optimization in Penner Coordinates`           *
+ *  v1.0                                                                          *
+ *                                                                                *
+ *  The MIT License                                                               *
+ *                                                                                *
+ *  Permission is hereby granted, free of charge, to any person obtaining a       *
+ *  copy of this software and associated documentation files (the "Software"),    *
+ *  to deal in the Software without restriction, including without limitation     *
+ *  the rights to use, copy, modify, merge, publish, distribute, sublicense,      *
+ *  and/or sell copies of the Software, and to permit persons to whom the         *
+ *  Software is furnished to do so, subject to the following conditions:          *
+ *                                                                                *
+ *  The above copyright notice and this permission notice shall be included in    *
+ *  all copies or substantial portions of the Software.                           *
+ *                                                                                *
+ *  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR    *
+ *  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,      *
+ *  FITNESS FOR A PARTICULAR PURPOSE AND NON INFRINGEMENT. IN NO EVENT SHALL THE  *
+ *  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER        *
+ *  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING       *
+ *  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS  *
+ *  IN THE SOFTWARE.                                                              *
+ *                                                                                *
+ *  Author(s):                                                                    *
+ *  Ryan Capouellez, Denis Zorin,                                                 *
+ *  Courant Institute of Mathematical Sciences, New York University, USA          *
+ *                                          *                                     *
+ *********************************************************************************/
 #include "optimization/parameterization/layout.h"
 
 #include <igl/doublearea.h>
-#include <igl/flipped_triangles.h>
 #include <igl/edge_flaps.h>
+#include <igl/flipped_triangles.h>
 #include "conformal_ideal_delaunay/ConformalIdealDelaunayMapping.hh"
 #include "conformal_ideal_delaunay/ConformalInterface.hh"
 #include "conformal_ideal_delaunay/Layout.hh"
-#include "util/embedding.h"
-#include "optimization/parameterization/interpolation.h"
-#include "optimization/core/viewer.h"
-#include "optimization/core/projection.h"
 #include "optimization/core/constraint.h"
+#include "optimization/core/projection.h"
+#include "optimization/core/viewer.h"
+#include "optimization/parameterization/interpolation.h"
 #include "optimization/parameterization/refinement.h"
 #include "optimization/parameterization/translation.h"
+#include "optimization/util/viewers.h"
+#include "util/embedding.h"
+#include "util/io.h"
 #include "util/vector.h"
 #include "util/vf_mesh.h"
-#include "util/io.h"
-#include "optimization/util/viewers.h"
 
 // TODO: cleaning pass
 
@@ -91,8 +91,7 @@ void make_tufted_overlay(OverlayMesh<OverlayScalar>& mo)
 
     // Modify the to and out arrays to identify dependent vertices with their reflection
     m.out = std::vector<int>(n_ind_v);
-    for (int i = 0; i < n_he; ++i)
-    {
+    for (int i = 0; i < n_he; ++i) {
         m.out[m.v_rep[m.to[i]]] = i;
         m.to[i] = m.v_rep[m.to[i]];
     }
@@ -198,10 +197,7 @@ bool check_uv(
 }
 
 // signed area of a triangle ABC
-double signed_area(
-    const Eigen::Vector2d& A,
-    const Eigen::Vector2d& B,
-    const Eigen::Vector2d& C)
+double signed_area(const Eigen::Vector2d& A, const Eigen::Vector2d& B, const Eigen::Vector2d& C)
 {
     Eigen::Matrix<double, 3, 3> tet;
     tet.row(0) << A(0), A(1), 1.;
@@ -213,13 +209,10 @@ double signed_area(
 
 // find the previous halfedge of a halfedge in a mesh
 template <typename Scalar>
-int prev_halfedge(
-    const OverlayMesh<Scalar>& m,
-    int hij)
+int prev_halfedge(const OverlayMesh<Scalar>& m, int hij)
 {
     int hli = hij;
-    while (m.n[hli] != hij)
-    {
+    while (m.n[hli] != hij) {
         hli = m.n[hli];
     }
 
@@ -244,16 +237,12 @@ Scalar triangle_area(
 
 // check that the signed area of the layout triangles are all positive
 template <typename Scalar>
-bool check_areas(
-    const Mesh<Scalar>& m,
-    const std::vector<Scalar>& u,
-    const std::vector<Scalar>& v)
+bool check_areas(const Mesh<Scalar>& m, const std::vector<Scalar>& u, const std::vector<Scalar>& v)
 {
     int num_halfedges = m.n_halfedges();
     Scalar min_area = triangle_area(m, u, v, 0);
     Scalar max_area = min_area;
-    for (int hij = 0; hij < num_halfedges; ++hij)
-    {
+    for (int hij = 0; hij < num_halfedges; ++hij) {
         Scalar area_hijk = triangle_area(m, u, v, hij);
         min_area = min(area_hijk, min_area);
         max_area = max(area_hijk, max_area);
@@ -273,8 +262,7 @@ Scalar compute_uv_length_error(
 {
     int num_halfedges = m.n_halfedges();
     Scalar max_uv_length_error = 0.;
-    for (int hij = 0; hij < num_halfedges; ++hij)
-    {
+    for (int hij = 0; hij < num_halfedges; ++hij) {
         int hji = m.opp[hij];
 
         // get other halfedges in the face for vertex computation
@@ -292,9 +280,13 @@ Scalar compute_uv_length_error(
         Scalar l1 = uv_length(uv1i, uv1j);
 
         // determine if the max length inconsistency has increased
-        if (abs(l0 - l1) > 1e-8)
-        {
-            spdlog::warn("uv length consistency error for edge {}, {} is {} - {}", hij, hji, l0, l1);
+        if (abs(l0 - l1) > 1e-8) {
+            spdlog::warn(
+                "uv length consistency error for edge {}, {} is {} - {}",
+                hij,
+                hji,
+                l0,
+                l1);
         }
         max_uv_length_error = max(max_uv_length_error, abs(l0 - l1));
     }
@@ -349,8 +341,7 @@ bool check_uv_consistency(
     std::vector<Scalar> u_error(num_halfedges);
     std::vector<Scalar> v_error(num_halfedges);
     Scalar max_consistency_error = 0.;
-    for (int hij = 0; hij < num_halfedges; ++hij)
-    {
+    for (int hij = 0; hij < num_halfedges; ++hij) {
         // get next halfedge
         int hjk = m.n[hij];
 
@@ -364,9 +355,13 @@ bool check_uv_consistency(
         Scalar l0 = uv_length(uv0j, uv0k);
         Scalar l1 = uv_length(uv1j, uv1k);
 
-        if (abs(l0 - l1) > 1e-8)
-        {
-            spdlog::warn("uv length consistency error for {} with previous halfedge {} is {} - {}", hjk, hij, l0, l1);
+        if (abs(l0 - l1) > 1e-8) {
+            spdlog::warn(
+                "uv length consistency error for {} with previous halfedge {} is {} - {}",
+                hjk,
+                hij,
+                l0,
+                l1);
             spdlog::warn("local face is {}, {}, {}, {}, ...", hij, hjk, m.n[hjk], m.n[m.n[hjk]]);
         }
         max_consistency_error = max(max_consistency_error, abs(l0 - l1));
@@ -404,8 +399,7 @@ compute_layout_topology(const Mesh<Scalar>& m, const std::vector<bool>& is_cut_h
             done[i] = true;
 
             // mark edges of face as cut
-            for (int _h : { hh, m.n[hh], m.n[m.n[hh]]} )
-            {
+            for (int _h : {hh, m.n[hh], m.n[m.n[hh]]}) {
                 is_cut_h_gen[_h] = true;
                 is_cut_h_gen[m.opp[_h]] = true;
             }
@@ -529,14 +523,14 @@ std::tuple<std::vector<Scalar>, std::vector<Scalar>, std::vector<bool>> compute_
         int hh = m.h[i];
         if (m.type[hh] == 2 || m.type[m.n[hh]] == 2 || m.type[m.n[m.n[hh]]] == 2) {
             // TODO
-            //done[i] = true;
+            // done[i] = true;
         }
     }
     // set edge type 2 as cut
     for (int i = 0; i < num_halfedges; i++) {
         if (m.type[i] == 2) {
             // TODO
-            //is_cut_h[i] = true;
+            // is_cut_h[i] = true;
         }
     }
 
@@ -579,9 +573,12 @@ std::tuple<std::vector<Scalar>, std::vector<Scalar>, std::vector<bool>> compute_
                                          (p2 - p1) * (1 + square(l2 / l0) - square(l1 / l0)) / 2 +
                                          perp(p2 - p1) * 2 * area_from_len(1.0, l1 / l0, l2 / l0);
 #ifdef CHECK_VALIDITY
-        if (!float_equal((p1 - p2).norm(), m.l[h])) spdlog::error("inconsistent lengths {}, {}", (p1 - p2).norm(), m.l[h]);
-        if (!float_equal((pn - p2).norm(), m.l[hn])) spdlog::error("inconsistent lengths {}, {}", (pn - p2).norm(), m.l[hn]);
-        if (!float_equal((pn - p1).norm(), m.l[hp])) spdlog::error("inconsistent lengths {}, {}", (pn - p1).norm(), m.l[hp]);
+        if (!float_equal((p1 - p2).norm(), m.l[h]))
+            spdlog::error("inconsistent lengths {}, {}", (p1 - p2).norm(), m.l[h]);
+        if (!float_equal((pn - p2).norm(), m.l[hn]))
+            spdlog::error("inconsistent lengths {}, {}", (pn - p2).norm(), m.l[hn]);
+        if (!float_equal((pn - p1).norm(), m.l[hp]))
+            spdlog::error("inconsistent lengths {}, {}", (pn - p1).norm(), m.l[hp]);
 #endif
         _u[hn] = pn[0];
         _v[hn] = pn[1];
@@ -703,12 +700,10 @@ std::vector<bool> pullback_original_cut_to_overlay(
         }
     }
 
-    for (int hij = 0; hij < num_current_halfedges; ++hij)
-    {
+    for (int hij = 0; hij < num_current_halfedges; ++hij) {
         if (mc.opp[hij] < hij) continue;
         int list_size = origin_halfedge_list[hij].size();
-        for (int i = 0; i < list_size - 1; ++i)
-        {
+        for (int i = 0; i < list_size - 1; ++i) {
             int _h = origin_halfedge_list[hij][i];
             is_cut_o[_h] = true;
             is_cut_o[m_o.opp[_h]] = true;
@@ -764,7 +759,7 @@ void check_if_flipped(Mesh<Scalar>& m, const std::vector<Scalar>& u, const std::
     }
 }
 
-template<typename OverlayScalar>
+template <typename OverlayScalar>
 std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> build_layout_VF(
     const Mesh<OverlayScalar>& m,
     const std::vector<OverlayScalar>& u_vec,
@@ -772,8 +767,7 @@ std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> build_layout_VF(
 {
     int num_vertices = u_vec.size();
     Eigen::MatrixXd uv = Eigen::MatrixXd::Zero(num_vertices, 3);
-    for (int vi = 0; vi < num_vertices; ++vi)
-    {
+    for (int vi = 0; vi < num_vertices; ++vi) {
         uv(vi, 0) = (double)(u_vec[vi]);
         uv(vi, 1) = (double)(v_vec[vi]);
     }
@@ -807,8 +801,7 @@ void view_halfedge_mesh_type(
 #if ENABLE_VISUALIZATION
     spdlog::info("Viewing layout");
     polyscope::init();
-    polyscope::registerSurfaceMesh2D("layout", uv, FT)
-        ->addVertexScalarQuantity("type", type);
+    polyscope::registerSurfaceMesh2D("layout", uv, FT)->addVertexScalarQuantity("type", type);
     polyscope::show();
 #endif
 }
@@ -826,11 +819,9 @@ void check_angles(const Mesh<Scalar>& m)
 }
 
 template <typename Scalar>
-std::tuple<
-    Eigen::MatrixXi,
-    Eigen::MatrixXd,
-    Eigen::MatrixXi>
-compute_layout_VF(const Mesh<Scalar>& _m){
+std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> compute_layout_VF(
+    const Mesh<Scalar>& _m)
+{
     Mesh<Scalar> m = _m;
     auto m_type = m.type;
     m.type = std::vector<char>(m.n_halfedges(), 0);
@@ -847,18 +838,15 @@ compute_layout_VF(const Mesh<Scalar>& _m){
     Eigen::MatrixXi F_c(num_faces, 3);
     Eigen::MatrixXd uv_c(num_halfedges, 2);
     Eigen::MatrixXi FT_c(num_faces, 3);
-    for (int fijk = 0; fijk < num_faces; ++fijk)
-    {
+    for (int fijk = 0; fijk < num_faces; ++fijk) {
         int hij = m.h[fijk];
-        for (int i = 0; i < 3; ++i)
-        {
+        for (int i = 0; i < 3; ++i) {
             F_c(fijk, i) = m.v_rep[m.to[hij]];
             FT_c(fijk, i) = hij;
             hij = m.n[hij];
         }
     }
-    for (int hij = 0; hij < num_halfedges; ++hij)
-    {
+    for (int hij = 0; hij < num_halfedges; ++hij) {
         uv_c(hij, 0) = (double)(_u_c[hij]);
         uv_c(hij, 1) = (double)(_v_c[hij]);
     }
@@ -933,8 +921,7 @@ get_consistent_layout(
     auto is_cut_c = std::get<2>(layout_res);
     mc.type = mc_type;
 
-    if (layout_output_path != "")
-    {
+    if (layout_output_path != "") {
         auto [F_c, uv_c, FT_c] = build_layout_VF(mc, _u_c, _v_c);
         igl::writeOBJ(layout_output_path, uv_c, FT_c);
     }
@@ -1016,52 +1003,48 @@ get_consistent_layout(
                 {
                     spdlog::error("Changing bc of original vertex");
                 }
-                spdlog::trace("Initial coordiantes are {}, {}", m_o.seg_bcs[h][0], m_o.seg_bcs[h][1]);
+                spdlog::trace("Initial coordiantes are {}, {}", m_o.seg_bcs[h][0],
+    m_o.seg_bcs[h][1]);
                 m_o.seg_bcs[h][0] = (num_crossings - j) / (num_crossings + 1.);
                 m_o.seg_bcs[h][1] = (j + 1.) / (num_crossings + 1.);
-                spdlog::trace("Setting coordiantes to {}, {}", m_o.seg_bcs[h][0], m_o.seg_bcs[h][1]);
-                h = m_o.next_segment(h);
+                spdlog::trace("Setting coordiantes to {}, {}", m_o.seg_bcs[h][0],
+    m_o.seg_bcs[h][1]); h = m_o.next_segment(h);
             }
         }
     }
     */
 
     // check alignment
-    for (int hij = 0; hij < mc.n_halfedges(); ++hij)
-    {
-      if (m_o.first_segment[hij] == m_o.last_segment(hij))
-        continue;
-      int hji = mc.opp[hij];
+    for (int hij = 0; hij < mc.n_halfedges(); ++hij) {
+        if (m_o.first_segment[hij] == m_o.last_segment(hij)) continue;
+        int hji = mc.opp[hij];
 
-      // get the vertices on the _h side
-      std::vector<Scalar> lambdas;
-      int current_seg = m_o.first_segment[hij];
-      while (m_o.vertex_type[m_o.to[current_seg]] != ORIGINAL_VERTEX)
-      {
-        std::array<Scalar, 2> tmp = m_o.seg_bcs[current_seg];
-        lambdas.push_back(tmp[1]);
-        current_seg = m_o.next_segment(current_seg);
-      }
-      // check the vertices on the _hopp side
-
-      current_seg = m_o.first_segment[hji];
-      int cnt = lambdas.size() - 1;
-      while (m_o.vertex_type[m_o.to[current_seg]] != ORIGINAL_VERTEX)
-      {
-        std::array<Scalar, 2> tmp = m_o.seg_bcs[current_seg];
-        if (abs(lambdas[cnt] - tmp[0]) > 1e-10)
-        {
-          spdlog::error("alignment problem: {}, {}", lambdas[cnt], tmp[0]);
+        // get the vertices on the _h side
+        std::vector<Scalar> lambdas;
+        int current_seg = m_o.first_segment[hij];
+        while (m_o.vertex_type[m_o.to[current_seg]] != ORIGINAL_VERTEX) {
+            auto tmp = m_o.seg_bcs[current_seg];
+            lambdas.push_back(tmp[1]);
+            current_seg = m_o.next_segment(current_seg);
         }
-        cnt--;
-        current_seg = m_o.next_segment(current_seg);
-      }
+        // check the vertices on the _hopp side
+
+        current_seg = m_o.first_segment[hji];
+        int cnt = lambdas.size() - 1;
+        while (m_o.vertex_type[m_o.to[current_seg]] != ORIGINAL_VERTEX) {
+            auto tmp = m_o.seg_bcs[current_seg];
+            if (abs(lambdas[cnt] - tmp[0]) > 1e-10) {
+                spdlog::error("alignment problem: {}, {}", lambdas[cnt], tmp[0]);
+            }
+            cnt--;
+            current_seg = m_o.next_segment(current_seg);
+        }
     }
 
     u_o = m_o.interpolate_along_c_bc(mc.n, mc.f, _u_c);
     v_o = m_o.interpolate_along_c_bc(mc.n, mc.f, _v_c);
-    //u_o = m_o.interpolate_along_c(_u_c);
-    //v_o = m_o.interpolate_along_c(_v_c);
+    // u_o = m_o.interpolate_along_c(_u_c);
+    // v_o = m_o.interpolate_along_c(_v_c);
     spdlog::trace("Interpolate on overlay mesh done.");
 
 #ifdef CHECK_VALIDITY
@@ -1091,9 +1074,9 @@ get_consistent_layout(
             exit(0);
         }
         m.l[h0] = sqrt(max(
-            (u_o[h0] - u_o[h1]) * (u_o[h0] - u_o[h1]) + (v_o[h0] - v_o[h1]) * (v_o[h0] - v_o[h1]), 0.));
-        if (std::isnan(double(m.l[h0])))
-            spdlog::error("length computation produced nan.");
+            (u_o[h0] - u_o[h1]) * (u_o[h0] - u_o[h1]) + (v_o[h0] - v_o[h1]) * (v_o[h0] - v_o[h1]),
+            0.));
+        if (std::isnan(double(m.l[h0]))) spdlog::error("length computation produced nan.");
     }
     m.type = std::vector<char>(m.n.size(), 0);
     int num_m_halfedges = m.n.size();
@@ -1122,7 +1105,7 @@ get_consistent_layout(
     }
     bool view_layouts = false;
     if (view_layouts) {
-        //view_halfedge_mesh_layout(m, u_o, v_o);
+        // view_halfedge_mesh_layout(m, u_o, v_o);
     }
 
     // Pullback cut on the original mesh to the overlay
@@ -1131,10 +1114,10 @@ get_consistent_layout(
     is_cut_poly = pullback_cut_to_overlay(m_o, is_cut_orig, is_original_cut);
 
     // Check validity (not needed)
-    //Eigen::MatrixXi F_poly, F_uv_poly;
-    //compute_layout_faces(mc.n_vertices(), m_o, is_cut_poly, F_poly, F_uv_poly);
-    //int num_poly_components = count_components(F_uv_poly);
-    //if (num_poly_components != 1) {
+    // Eigen::MatrixXi F_poly, F_uv_poly;
+    // compute_layout_faces(mc.n_vertices(), m_o, is_cut_poly, F_poly, F_uv_poly);
+    // int num_poly_components = count_components(F_uv_poly);
+    // if (num_poly_components != 1) {
     //    spdlog::error("Overlay connectivity has {} components", num_poly_components);
     //}
 
@@ -1146,10 +1129,10 @@ get_consistent_layout(
     }
 
     // Check validity (not needed)
-    //Eigen::MatrixXi F_tri, F_uv_tri;
-    //compute_layout_faces(mc.n_vertices(), m, is_cut_o, F_tri, F_uv_tri);
-    //int num_tri_components = count_components(F_uv_tri);
-    //if (num_tri_components != 1) {
+    // Eigen::MatrixXi F_tri, F_uv_tri;
+    // compute_layout_faces(mc.n_vertices(), m, is_cut_o, F_tri, F_uv_tri);
+    // int num_tri_components = count_components(F_uv_tri);
+    // if (num_tri_components != 1) {
     //    spdlog::error("Triangulated overlay connectivity has {} components", num_tri_components);
     //}
 
@@ -1160,8 +1143,8 @@ get_consistent_layout(
     std::vector<Scalar> _v_o = std::get<1>(overlay_layout_res);
     is_cut_o = std::get<2>(overlay_layout_res);
     if (view_layouts) {
-        //view_halfedge_mesh_type(m, _u_o, _v_o, m.type);
-        //view_halfedge_mesh_layout(m, _u_o, _v_o);
+        // view_halfedge_mesh_type(m, _u_o, _v_o, m.type);
+        // view_halfedge_mesh_layout(m, _u_o, _v_o);
     }
 
 #ifdef CHECK_VALIDITY
@@ -1405,9 +1388,10 @@ void compute_layout_faces(
 #endif
 
 template void make_tufted_overlay<Scalar>(OverlayMesh<Scalar>& mo);
-template OverlayMesh<Scalar> add_overlay<Scalar>(const Mesh<Scalar>& m, const VectorX& reduced_metric_coords);
-template
-std::
+template OverlayMesh<Scalar> add_overlay<Scalar>(
+    const Mesh<Scalar>& m,
+    const VectorX& reduced_metric_coords);
+template std::
     tuple<
         OverlayMesh<Scalar>, // m_o
         Eigen::MatrixXd, // V_o
@@ -1432,21 +1416,16 @@ std::
         bool use_uniform_bc,
         std::string layout_output_path);
 
-template 
-std::tuple<
-    Eigen::MatrixXi,
-    Eigen::MatrixXd,
-    Eigen::MatrixXi>
-compute_layout_VF(const Mesh<Scalar>& m_o);
+template std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> compute_layout_VF(
+    const Mesh<Scalar>& m_o);
 
-template 
-std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> build_layout_VF(
+template std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> build_layout_VF(
     const Mesh<Scalar>& m,
     const std::vector<Scalar>& u_vec,
     const std::vector<Scalar>& v_vec);
 
-template
-std::tuple<std::vector<Scalar>, std::vector<Scalar>, std::vector<bool>> compute_layout_components(
+template std::tuple<std::vector<Scalar>, std::vector<Scalar>, std::vector<bool>>
+compute_layout_components(
     Mesh<Scalar>& m,
     const std::vector<Scalar>& u,
     std::vector<bool>& is_cut_h,
@@ -1456,10 +1435,11 @@ std::tuple<std::vector<Scalar>, std::vector<Scalar>, std::vector<bool>> compute_
 #ifndef MULTIPRECISION
 
 template void make_tufted_overlay<mpfr::mpreal>(OverlayMesh<mpfr::mpreal>& mo);
-template OverlayMesh<mpfr::mpreal> add_overlay<mpfr::mpreal>(const Mesh<Scalar>& m, const VectorX& reduced_metric_coords);
+template OverlayMesh<mpfr::mpreal> add_overlay<mpfr::mpreal>(
+    const Mesh<Scalar>& m,
+    const VectorX& reduced_metric_coords);
 
-template
-std::
+template std::
     tuple<
         OverlayMesh<mpfr::mpreal>, // m_o
         Eigen::MatrixXd, // V_o
@@ -1483,21 +1463,16 @@ std::
         const std::vector<bool>& is_cut,
         bool use_uniform_bc,
         std::string layout_output_path);
-template 
-std::tuple<
-    Eigen::MatrixXi,
-    Eigen::MatrixXd,
-    Eigen::MatrixXi>
-compute_layout_VF(const Mesh<mpfr::mpreal>& m_o);
+template std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> compute_layout_VF(
+    const Mesh<mpfr::mpreal>& m_o);
 
-template
-std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> build_layout_VF(
+template std::tuple<Eigen::MatrixXi, Eigen::MatrixXd, Eigen::MatrixXi> build_layout_VF(
     const Mesh<mpfr::mpreal>& m,
     const std::vector<mpfr::mpreal>& u_vec,
     const std::vector<mpfr::mpreal>& v_vec);
 
-template
-std::tuple<std::vector<mpfr::mpreal>, std::vector<mpfr::mpreal>, std::vector<bool>> compute_layout_components(
+template std::tuple<std::vector<mpfr::mpreal>, std::vector<mpfr::mpreal>, std::vector<bool>>
+compute_layout_components(
     Mesh<mpfr::mpreal>& m,
     const std::vector<mpfr::mpreal>& u,
     std::vector<bool>& is_cut_h,
